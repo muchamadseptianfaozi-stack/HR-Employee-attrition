@@ -1,0 +1,176 @@
+---------Hr Employe from Database : portfolio_hr ; 05 Januari 2026
+------"“Faktor apa saja yang berhubungan dengan karyawan resign (attrition)?”"
+
+--- create table hr_attrition
+
+CREATE TABLE hr_attrition (
+  age INT,
+  attrition VARCHAR(5),
+  businesstravel VARCHAR(50),
+  dailyrate INT,
+  department VARCHAR(50),
+  distancefromhome INT,
+  education INT,
+  educationfield VARCHAR(50),
+  employeecount INT,
+  employeenumber INT,
+  environmentsatisfaction INT,
+  gender VARCHAR(10),
+  hourlyrate INT,
+  jobinvolvement INT,
+  joblevel INT,
+  jobrole VARCHAR(50),
+  jobsatisfaction INT,
+  maritalstatus VARCHAR(20),
+  monthlyincome INT,
+  monthlyrate INT,
+  numcompaniesworked INT,
+  over18 VARCHAR(5),
+  overtime VARCHAR(5),
+  percentsalaryhike INT,
+  performancerating INT,
+  relationshipsatisfaction INT,
+  standardhours INT,
+  stockoptionlevel INT,
+  totalworkingyears INT,
+  trainingtimeslastyear INT,
+  worklifebalance INT,
+  yearsatcompany INT,
+  yearsincurrentrole INT,
+  yearssincelastpromotion INT,
+  yearswithcurrmanager INT
+);
+
+---- ubah tipe data
+alter table hr_attrition 
+alter column jobrole type varchar(50)
+using jobrole::varchar;
+
+select * from hr_attrition limit 50;
+select dailyrate from hr_attrition where dailyrate is null;
+---- hapus isi tabel
+
+truncate table hr_attrition;
+
+--- lihat * nama kolom
+
+SELECT column_name
+FROM information_schema.columns
+WHERE table_name = 'hr_attrition'
+ORDER BY ordinal_position; 
+
+---- hapus tabel lama
+drop table if exists hr_attrition ;
+
+------ jumlah baris
+select count(*) from hr_attrition ;
+select * from hr_attrition limit 40;
+-----------CLEANING DATA*******
+
+---- cek kolom penting apakah ada yang kossong (NULL)
+
+select  
+	SUM(case when age is null then 1 else 0 end) as missing_age,
+	SUM(case when attrition is null then 1 else 0 end) as missing_age,
+	SUM(case when monthlyincome is null then 1 else 0 end) as missing_age
+from hr_attrition;
+
+----- cek isi kolom apakah konsisten atau bervariasi
+select distinct age from hr_attrition;
+select distinct overtime from hr_attrition;
+select distinct gender from hr_attrition;
+select distinct attrition from hr_attrition;
+
+----- standarisasi teks
+
+update hr_attrition set attrition = UPPER(TRIM(attrition ));
+
+---- cek nilai apakah ada nilai ekstrem, kita ambil di age n monthlyincome
+
+select min(age), MAX(age) from hr_attrition ;
+select min(monthlyincome), MAX(monthlyincome) from hr_attrition ;
+
+----- cek duplikasi, ambil dari employenumber
+
+select employeenumber, count(*)
+from hr_attrition 
+group by employeenumber 
+having count(*) > 1;
+
+----------BUSSINES QUESTION N EDA
+	--5.1 Tentukan Business Questions
+	--Kita pakai 6 pertanyaan utama:
+	--Berapa persen karyawan yang attrition?
+	--Apakah overtime berpengaruh ke attrition?
+	--Apakah job satisfaction rendah → attrition tinggi?
+	--Apakah monthly income rendah → attrition tinggi?
+	--Departemen mana paling tinggi attrition-nya?
+	--Apakah work-life balance berpengaruh?
+
+
+
+------Berapa persen karyawan yang attrition?**ROUND()
+	create view attrition_overal_3 as 
+	select 
+		count(*) as total_karyawan,
+		SUM(case when attrition = 'YES' then 1 else 0 end) as total_attrition,
+		round(SUM(case when attrition = 'YES' then 1 else 0 end) * 1.0 / count(*),2) as attrition_rate_percent
+	from hr_attrition;
+	
+	
+------Apakah Overtime berpengaruh terhadap Attrition?
+	
+	create view attrition_overtime_3 as
+	select 
+		overtime,
+		count(*) as total_karyawan,
+		SUM(case when attrition = 'YES' then 1 else 0 end) as total_attrition,
+		round(SUM(case when attrition = 'YES' then 1 else 0 end) * 1.0 / count(*),2) as attrion_rate_percent
+	from hr_attrition
+	group by overtime;
+
+
+------Apakah Job Satisfaction rendah → Attrition tinggi?
+	create view attrition_jobsatisfaction_3 as
+	select 
+		jobsatisfaction,
+		count(*) as total_karyawan,
+		SUM(case when attrition = 'YES' then 1 else 0 end) as total_attrition,
+		round(SUM(case when attrition = 'YES' then 1 else 0 end) * 1.0 / count(*),2) as attrion_rate_percent
+	from hr_attrition
+	group by jobsatisfaction ;
+
+------Apakah Monthly Income rendah → Attrition tinggi?
+	create view attrition_income_3 as 
+	select 
+		case 
+			when monthlyincome < 3000 then 'Low'
+			when monthlyincome between 3000 and 7000 then 'Medium'
+			else 'High'
+		end as group_income,
+		count(*) as total_karyawan,
+		SUM(case when attrition = 'YES' then 1 else 0 end) as total_attrition,
+		round(SUM(case when attrition = 'YES' then 1 else 0 end) * 1.0 / count(*),2) as attrion_rate_percent
+	from hr_attrition
+	group by group_income ;
+		
+------ Departemen mana yang paling tinggi attrition-nya?
+	create view attrition_departement_3 as 
+	select 
+		department,
+		count(*) as total_karyawan,
+		SUM(case when attrition = 'YES' then 1 else 0 end) as total_attrition,
+		round(SUM(case when attrition = 'YES' then 1 else 0 end) * 1.0 / count(*),2) as attrion_rate_percent
+	from hr_attrition
+	group by department 
+	order by attrion_rate_percent  desc;
+
+------Apakah Work-Life Balance berpengaruh terhadap Attrition?
+	create view attrition_wlbalance_3 as 
+	select 
+		worklifebalance,
+		count(*) as total_karyawan,
+		SUM(case when attrition = 'YES' then 1 else 0 end) as total_attrition,
+		round(SUM(case when attrition = 'YES' then 1 else 0 end) * 1.0 / count(*),2) as attrion_rate_percent
+	from hr_attrition
+	group by worklifebalance ;
